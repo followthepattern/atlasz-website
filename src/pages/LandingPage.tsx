@@ -8,6 +8,7 @@ import { SCENE_START, within } from "@/scene/sandbox/scenes";
 import { OperationsChat } from "@/components/landing/OperationsChat";
 import { BotBrowserScene } from "@/components/landing/BotBrowserScene";
 import { copy } from "@/components/landing/content";
+import { StoreBadges } from "@/components/StoreBadges";
 import {
   Pricing,
   FuelingPhone,
@@ -21,6 +22,7 @@ function Stage({
   title,
   body,
   children,
+  actions,
   demoLabel,
   sceneLayer,
   className = "",
@@ -30,6 +32,7 @@ function Stage({
   title: string;
   body: string;
   children?: ReactNode;
+  actions?: ReactNode;
   demoLabel?: string;
   sceneLayer?: ReactNode;
   className?: string;
@@ -57,6 +60,7 @@ function Stage({
           <article className="journey-card">
             <h2>{title}</h2>
             <p className="journey-description">{body}</p>
+            {actions}
             {children && (
               <div className="journey-demo-slot">
                 {demoLabel && <span className="demo-caption">{demoLabel}</span>}
@@ -71,7 +75,7 @@ function Stage({
 }
 
 export function LandingPage() {
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
   const c = copy[i18n.resolvedLanguage === "hu" ? "hu" : "en"];
   return (
     <>
@@ -80,6 +84,9 @@ export function LandingPage() {
           ATLASZ
         </Link>
         <div>
+          <Link to="/downloads" className="journey-header-link">
+            {t("downloads.title")}
+          </Link>
           <LanguageSwitcher />
           <Link to="/subscribe" className="journey-header-cta">
             {c.cta}
@@ -152,6 +159,7 @@ export function LandingPage() {
           at={SCENE_START[5]}
           title={c.mobile[0]}
           body={c.mobile[1]}
+          actions={<StoreBadges className="mt-4" />}
           demoLabel={c.demo}
         >
           <FuelingPhone c={c} />

@@ -264,9 +264,29 @@
     "links": {
       "website": "followthepattern.net",
       "contact": "Contact",
+      "downloads": "Downloads",
       "privacy": "Privacy policy"
     },
     "rights": "All rights reserved by FOLLOWTHEPATTERN @ {{year}}"
+  },
+  "downloads": {
+    "title": "Downloads",
+    "intro": "Install the ATLASZ apps on your team's devices.",
+    "badges": {
+      "appStore": "Download on the App Store",
+      "googlePlay": "Get it on Google Play"
+    },
+    "apps": {
+      "mobile": {
+        "name": "ATLASZ mobile app",
+        "description": "For drivers and the office on the go — unlock fueling, exchange messages, and collect documents and photos from the road."
+      },
+      "desktop": {
+        "name": "ATLASZ desktop app",
+        "description": "ATLASZ in its own window on your office computer.",
+        "windows": "Download for Windows"
+      }
+    }
   },
   "privacy": {
     "back": "← Back",

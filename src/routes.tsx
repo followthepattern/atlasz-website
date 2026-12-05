@@ -10,6 +10,7 @@ import { SandboxLayout } from "@/layouts/SandboxLayout";
 import { LandingPage } from "@/pages/LandingPage";
 import { SubscribePage } from "@/pages/SubscribePage";
 import { PrivacyPage } from "@/pages/PrivacyPage";
+import { DownloadsPage } from "@/pages/DownloadsPage";
 import { EarlyPartnerPage } from "@/pages/EarlyPartnerPage";
 import { SandboxPage } from "@/pages/SandboxPage";
 
@@ -49,7 +50,10 @@ export const routes: RouteObject[] = [
           {
             element: <DocumentLayout />,
             handle: ambient,
-            children: [{ path: "privacy", element: <PrivacyPage /> }],
+            children: [
+              { path: "privacy", element: <PrivacyPage /> },
+              { path: "downloads", element: <DownloadsPage /> },
+            ],
           },
         ],
       },

@@ -39,6 +39,9 @@ export function Footer() {
             >
               {t("footer.links.contact")}
             </a>
+            <Link to="/downloads" className="text-muted hover:text-fg">
+              {t("footer.links.downloads")}
+            </Link>
             <Link to="/privacy" className="text-muted hover:text-fg">
               {t("footer.links.privacy")}
             </Link>

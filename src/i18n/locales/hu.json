@@ -279,9 +279,29 @@
     "links": {
       "website": "followthepattern.net",
       "contact": "Kapcsolat",
+      "downloads": "Letöltések",
       "privacy": "Adatvédelmi tájékoztató"
     },
     "rights": "Minden jog fenntartva. FOLLOWTHEPATTERN @ {{year}}"
+  },
+  "downloads": {
+    "title": "Letöltések",
+    "intro": "Telepítse az ATLASZ alkalmazásokat csapata eszközeire.",
+    "badges": {
+      "appStore": "Letöltés az App Store-ból",
+      "googlePlay": "Szerezd meg: Google Play"
+    },
+    "apps": {
+      "mobile": {
+        "name": "ATLASZ mobilalkalmazás",
+        "description": "Sofőröknek és az irodának útközben: tankolás engedélyezése, üzenetváltás, dokumentumok és fotók közvetlenül az útról."
+      },
+      "desktop": {
+        "name": "ATLASZ asztali alkalmazás",
+        "description": "Az ATLASZ saját ablakban, az irodai számítógépén.",
+        "windows": "Letöltés Windowsra"
+      }
+    }
   },
   "privacy": {
     "back": "← Vissza",
