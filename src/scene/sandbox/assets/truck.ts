@@ -22,7 +22,7 @@ import type { SceneAsset } from "../../assets/types";
      - a large slatted grille with angular headlamp units OUTBOARD of it
      - a deep, stepped bumper with a lower valance and inset fog lamps
      - a roof spoiler carrying marker lights along its leading edge
-     - the low "vision" window forward and low in the door
+     - swept side glazing above a sculpted wheel opening
      - mirrors on slim arms hung from the top of the A-pillar
 
    Local space, and the rule that matters most here:
@@ -99,12 +99,17 @@ const AXLES = [FRONT_AXLE, DRIVE_AXLE, ...BOGIE];
  */
 function cabProfile() {
   const shape = new THREE.Shape();
-  shape.moveTo(0, 0.4);
-  shape.lineTo(0, ROOF - 0.3);
-  shape.quadraticCurveTo(0, ROOF, 0.3, ROOF); // rounded rear-top corner
-  shape.lineTo(1.55, ROOF);
-  shape.quadraticCurveTo(2.42, ROOF, NOSE, 3.12); // roof sweeps down to the screen
-  shape.lineTo(NOSE, 0.4);
+  shape.moveTo(0, 0.44);
+  shape.lineTo(0, 3.32);
+  shape.quadraticCurveTo(0.04, ROOF, 0.28, ROOF);
+  shape.lineTo(1.84, 3.8);
+  shape.quadraticCurveTo(2.42, 3.78, 2.5, 3.46);
+  shape.lineTo(NOSE, 3.07);
+  shape.lineTo(NOSE, 0.44);
+  // Allow for the bevel growing inward around the steer tyre.
+  shape.lineTo(FRONT_AXLE + 0.78, 0.44);
+  shape.absarc(FRONT_AXLE, WHEEL_RADIUS, 0.78, 0, Math.PI, false);
+  shape.lineTo(FRONT_AXLE - 0.78, 0.44);
   shape.closePath();
   return shape;
 }
@@ -171,18 +176,16 @@ export function proceduralTruck(palette: ScenePalette): SandboxTruck {
     return geometry;
   };
 
-  const addPlane = (
-    size: [number, number],
-    at: [number, number, number],
-    facing: "x" | "z",
-    material: THREE.Material = glass,
-    outline = edge,
-  ) => {
-    const geometry = new THREE.PlaneGeometry(...size);
-    if (facing === "x") geometry.rotateY(Math.PI / 2);
-    geometry.translate(...at);
+  // Front panels use lateral and vertical coordinates. Side panels use
+  // longitudinal and vertical coordinates, including the moving door.
+  type Profile = [number, number][];
+  function panel(points: Profile, offset: number, material: THREE.Material, front = true, outline = edge) {
+    const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+    const geometry = new THREE.ShapeGeometry(shape);
+    if (front) geometry.rotateY(Math.PI / 2).translate(FACE + offset, 0, 0);
+    else geometry.translate(0, 0, offset);
     group.add(new THREE.Mesh(geometry, material), edgesFor(geometry, outline));
-  };
+  }
 
   // --- Chassis -----------------------------------------------------------
   for (const z of [0.82, -0.82]) {
@@ -275,124 +278,88 @@ export function proceduralTruck(palette: ScenePalette): SandboxTruck {
     bevelSegments: 3,
     bevelSize: CAB_BEVEL,
     bevelThickness: CAB_BEVEL,
-    curveSegments: 3,
+    curveSegments: 12,
   });
   cabGeometry.translate(0, 0, -(HALF_W - CAB_BEVEL));
   // A 20° threshold keeps a contour line on each chamfer and roof facet. Higher
   // and the rounding renders as an unlit grey blob with no outline at all.
   group.add(new THREE.Mesh(cabGeometry, fill), edgesFor(cabGeometry, edge, 20));
 
-  // Roof air deflector, sitting on the flat part of the roof.
-  planSlab(1.6, 2.3, 0.42, 0.22, [0.62, ROOF - 0.02, 0]);
-
-  // --- Front face --------------------------------------------------------
-  // Sun visor, with the marker lights along its leading edge — on the R-series
-  // they sit on the screen header, not up on the roof.
-  planSlab(0.26, 2.32, 0.1, 0.13, [FACE + 0.06, 2.99, 0]);
-  for (const z of [-1.0, -0.5, 0, 0.5, 1.0]) {
-    facePanel(0.16, 0.07, 0.03, 0.04, [FACE + 0.16, 3.04, z], accent, edgeDim);
+  // Full-width visor and recessed destination panel above the windscreen.
+  planSlab(0.44, 2.43, 0.12, 0.22, [FACE - 0.09, 2.98, 0]);
+  panel([[-0.93, 3.26], [0.93, 3.26], [0.82, 3.58], [-0.82, 3.58]], -0.035, glass);
+  for (const z of [-0.9, -0.32, 0, 0.32, 0.9]) {
+    facePanel(0.15, 0.035, 0.015, 0.018, [FACE + 0.13, 3.12, z], accent, edgeDim);
+  }
+  facePanel(2.26, 0.93, 0.11, 0.035, [FACE, 2.54, 0], glass);
+  for (const z of [-0.95, 0.02]) {
+    group.add(lineSegments([FACE + 0.05, 2.12, z, FACE + 0.05, 2.17, z + 0.83], edge));
   }
 
-  // Deep windscreen with rounded corners.
-  facePanel(2.14, 0.94, 0.16, 0.05, [FACE, 2.48, 0], glass, edge);
-
-  // Body-colour band under the screen (where the badge would sit).
-  group.add(
-    lineSegments(
-      [
-        FACE + 0.02, 1.99, -1.02, FACE + 0.02, 1.99, 1.02,
-        FACE + 0.02, 1.88, -1.02, FACE + 0.02, 1.88, 1.02,
-      ],
-      edgeDim,
-    ),
-  );
-
-  // Large soft-cornered grille.
-  facePanel(1.7, 0.82, 0.17, 0.07, [FACE, 1.44, 0]);
-  for (const y of [1.16, 1.34, 1.53, 1.72]) {
-    group.add(lineSegments([FACE + 0.09, y, -0.8, FACE + 0.09, y, 0.8], edgeDim));
+  // The upper mask drops into a V between the swept running lights.
+  panel([[-1.12, 2.05], [1.12, 2.05], [0.7, 1.91], [0.53, 1.62],
+    [-0.53, 1.62], [-0.7, 1.91]], 0.045, glass);
+  // Stepped grille with progressively narrower openings towards the bumper.
+  for (const [top, bottom, width, base] of [
+    [1.59, 1.39, 0.94, 0.9], [1.34, 1.13, 0.88, 0.84],
+    [1.08, 0.89, 0.82, 0.78], [0.84, 0.68, 0.76, 0.72],
+    [0.63, 0.49, 0.71, 0.59],
+  ]) {
+    panel([[-width, top], [width, top], [base, bottom + 0.025],
+      [0, bottom], [-base, bottom + 0.025]], 0.075, glass);
   }
-
-  // Headlamp units, outboard of the grille and tucked inside the chamfer.
-  for (const z of [0.98, -0.98]) {
-    facePanel(0.3, 0.56, 0.09, 0.06, [FACE, 1.5, z], accent, edge);
-  }
-
-  // Deep bumper with rounded ends that wrap toward the flanks.
-  planSlab(0.34, 2.5, 0.17, 0.74, [FACE + 0.06, 0.32, 0]);
-  planSlab(0.24, 2.4, 0.13, 0.2, [FACE + 0.02, 0.13, 0], fill, edgeDim);
-  for (const z of [0.92, -0.92]) {
-    facePanel(0.34, 0.17, 0.06, 0.04, [FACE + 0.22, 0.62, z], accent, edgeDim);
-  }
-  facePanel(0.72, 0.3, 0.09, 0.04, [FACE + 0.22, 0.66, 0], fill, edgeDim);
+  planSlab(0.38, 2.48, 0.14, 0.24, [FACE - 0.05, 0.23, 0]);
+  facePanel(0.49, 0.13, 0.02, 0.02, [FACE + 0.14, 0.35, 0]);
 
   const driverDoor = new THREE.Group();
   driverDoor.position.set(2.46, 0, HALF_W + 0.035);
   group.add(driverDoor);
+  for (const sign of [-1, 1]) {
+    const lamp = (points: Profile, material: THREE.Material) =>
+      panel(points.map(([x, y]) => [sign * x, y]), 0.085, material);
+    lamp([[0.7, 1.78], [0.78, 1.9], [1.1, 2], [1.04, 1.85]], accent);
+    lamp([[0.78, 0.72], [0.84, 0.94], [1.13, 1], [1.16, 0.78]], glass);
+    lamp([[0.8, 0.53], [0.82, 0.64], [1.12, 0.69], [1.06, 0.56]], accent);
 
-  // --- Cab sides ---------------------------------------------------------
-  for (const z of [HALF_W + 0.005, -(HALF_W + 0.005)]) {
-    const sign = Math.sign(z);
-
+    const z = sign * (HALF_W + 0.015);
+    const door: Profile = [[0.62, 1.06], [0.62, 3.13], [0.82, 3.32],
+      [2.28, 3.24], [2.46, 3], [2.46, 1.23], [2.18, 1.37],
+      [1.49, 1.37], [1.06, 1.06]];
+    if (sign > 0) panel(door, z, glass, false, edgeDim);
     const sideStart = group.children.length;
-    addPlane([1.02, 0.8], [1.92, 2.76, z], "z"); // door window
-    addPlane([0.44, 0.38], [2.34, 1.88, z], "z"); // low vision window
-
-    group.add(
-      lineSegments(
-        [
-          // door outline
-          0.52, 0.5, z, 0.52, 3.3, z,
-          2.46, 0.5, z, 2.46, 3.3, z,
-          0.52, 0.5, z, 2.46, 0.5, z,
-          0.52, 3.3, z, 2.46, 3.3, z,
-          // handle
-          0.72, 2.24, z, 1.02, 2.24, z,
-        ],
-        edgeDim,
-      ),
-    );
-
-    if (sign > 0) {
-      const panels = group.children.slice(sideStart);
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(1.94, 2.8, 0.05), fill);
-      panel.position.set(-0.97, 1.9, 0);
-      driverDoor.add(panel, ...panels);
-      for (const detail of panels) {
-        detail.position.sub(driverDoor.position);
-        detail.position.z += 0.07;
-      }
-      const recess = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 2.75), glass);
-      recess.position.set(1.49, 1.9, HALF_W + 0.012);
-      group.add(recess);
-    }
+    const skin = sign > 0 ? driverDoor.position.z : z;
+    panel(door, skin, fill, false);
+    panel([[0.89, 3.04], [2.35, 3], [2.43, 2.09], [1.18, 2.22],
+      [1.02, 2.31], [0.86, 2.65]], skin + sign * 0.012, glass, false);
+    panel([[1.18, 1.61], [1.22, 1.77], [1.36, 1.8], [1.36, 1.61]],
+      skin + sign * 0.02, glass, false, edgeDim);
+    const trim = skin + sign * 0.025;
     group.add(lineSegments([
-      0.1, 1.52, z, 2.5, 1.52, z,
-      0.66, 1.02, z, 1.16, 1.02, z,
-      0.7, 0.72, z, 1.2, 0.72, z,
-      0.74, 0.42, z, 1.24, 0.42, z,
+      1.36, 2.21, trim, 1.36, 3.02, trim,
+      0.65, 2.08, trim, 2.46, 1.87, trim,
+      1.08, 2.02, trim, 1.08, 1.42, trim,
+      1.08, 1.42, trim, 0.65, 1.42, trim,
     ], edgeDim));
+    // Split mirrors and upper and lower supports.
+    for (const y of [2.12, 3.02]) {
+      addBox([0.065, 0.055, 0.27], [2.32, y, sign * 1.35], fill, edgeDim);
+    }
+    for (const [y, height] of [[2.42, 0.51], [2.85, 0.26]]) {
+      addBox([0.15, height, 0.22], [2.32, y, sign * 1.47], fill);
+    }
+    if (sign > 0) {
+      for (const detail of group.children.slice(sideStart)) {
+        detail.position.sub(driverDoor.position);
+        driverDoor.add(detail);
+      }
+    }
 
-    // Front wheel arch.
-    group.add(
-      lineSegments(
-        arcSegments(FRONT_AXLE, WHEEL_RADIUS, 0.82, 0.18, Math.PI - 0.18, 14, z),
-        edgeDim,
-      ),
-    );
+    group.add(lineSegments(arcSegments(FRONT_AXLE, WHEEL_RADIUS, 0.73, 0, Math.PI, 22, z), edge));
+    for (const y of [0.36, 0.58, 0.8]) {
+      addBox([0.49, 0.045, 0.12], [0.64, y, z], glass, edgeDim);
+    }
+    addBox([2.12, 0.63, 0.06], [-0.7, 0.69, sign * (HALF_W - 0.02)], fill, edgeDim);
 
-    /* Side fairing, running the length of the gap the drive axle opened up.
-       In the reference this is one long panel from behind the steer wheel to
-       the drive wheel, and it is most of what the flank of a tractor unit
-       actually is. At the old 1.4m it stopped just past the door and left the
-       chassis bare over an axle gap now more than twice as long. */
-    addBox([3.0, 0.56, 0.06], [-0.6, 0.76, sign * (HALF_W - 0.02)], fill, edgeDim);
-  }
-
-  // Mirrors: slim housings hung from the top of the A-pillar.
-  for (const z of [1.42, -1.42]) {
-    addBox([0.06, 0.06, 0.2], [2.28, 3.16, z * 0.93], fill, edgeDim); // arm
-    addBox([0.07, 0.64, 0.12], [2.3, 2.78, z], fill, edge); // housing
   }
 
   // Exhaust stack and fuel tank.
@@ -400,9 +367,9 @@ export function proceduralTruck(palette: ScenePalette): SandboxTruck {
   stackGeometry.translate(0.15, 2.3, 1.12);
   group.add(new THREE.Mesh(stackGeometry, fill), edgesFor(stackGeometry, edgeDim));
 
-  const tankGeometry = new THREE.CylinderGeometry(0.36, 0.36, 1.7, 12);
+  const tankGeometry = new THREE.CylinderGeometry(0.36, 0.36, 1.4, 12);
   tankGeometry.rotateZ(Math.PI / 2);
-  tankGeometry.translate(-1.5, 0.78, -1.16);
+  tankGeometry.translate(-1.05, 0.78, -0.83);
   group.add(new THREE.Mesh(tankGeometry, fill), edgesFor(tankGeometry, edgeDim));
 
   // --- Trailer -----------------------------------------------------------
@@ -455,8 +422,13 @@ export function proceduralTruck(palette: ScenePalette): SandboxTruck {
     side: THREE.FrontSide,
     depthWrite: false,
   });
-  // Sized to fill the flank: the trailer runs x -9.2…-0.6 and y 1.0…4.0, so
-  // this leaves roughly a half-metre margin all round.
+  const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.29), decalMaterial);
+  badge.rotation.y = Math.PI / 2;
+  badge.position.set(FACE + 0.055, 1.83, 0);
+  badge.renderOrder = 3;
+  group.add(badge);
+
+  // Leave a margin around the trailer lettering.
   for (const z of [1.3, -1.3]) {
     const panel = new THREE.PlaneGeometry(TRAILER_LENGTH - 2.6, 2.3);
     if (z < 0) panel.rotateY(Math.PI); // face outward, so the text is not mirrored
@@ -485,8 +457,11 @@ export function proceduralTruck(palette: ScenePalette): SandboxTruck {
     const a = (i / 8) * Math.PI * 2;
     spokePoints.push(
       Math.cos(a) * 0.24, Math.sin(a) * 0.24, 0.19,
-      Math.cos(a) * 0.48, Math.sin(a) * 0.48, 0.19,
+      Math.cos(a) * 0.31, Math.sin(a) * 0.31, 0.19,
     );
+  }
+  for (const radius of [0.31, 0.46]) {
+    spokePoints.push(...arcSegments(0, 0, radius, 0, Math.PI * 2, 32, 0.19));
   }
   const spokeGeometry = new THREE.BufferGeometry();
   spokeGeometry.setAttribute("position", new THREE.Float32BufferAttribute(spokePoints, 3));
@@ -503,6 +478,7 @@ export function proceduralTruck(palette: ScenePalette): SandboxTruck {
       tireOutline.renderOrder = 2;
       hubOutline.renderOrder = 2;
       spokes.renderOrder = 2;
+      spokes.scale.z = Math.sign(z);
       wheel.add(tireOutline, hub, hubOutline, spokes);
 
       wheels.push(wheel);
