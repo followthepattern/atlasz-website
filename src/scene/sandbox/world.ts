@@ -1,3 +1,6 @@
+import { createFleetUplinks } from "./assets/fleetUplinks";
+import { mapOrigin, riverWidth, riverBend } from "./assets/fleetRegion";
+import { createEurope } from "./assets/europe";
 import { createPartnerSign } from "./assets/partnerSign";
 import { createOrderPosts } from "./assets/orderPosts";
 import * as THREE from "three";
@@ -19,7 +22,7 @@ import { proceduralFactory } from "./assets/factory";
 import { proceduralBridge } from "./assets/bridge";
 import { createDriver } from "./driver";
 import { fuelStopPose } from "./fuelStop";
-import { TRUCK_FROM, TRUCK_TO, BRIDGE_SCENE, BRIDGE_FADE, TRAILER_REAR_BACK, FUEL_SCENE, STOPPED_FROM, routeAt } from "./journey";
+import { TRUCK_FROM, TRUCK_TO, BRIDGE_SCENE, BRIDGE_FADE, TRAILER_REAR_BACK, FUEL_SCENE, STOPPED_FROM, TOLL_AT, routeAt } from "./journey";
 import { within, SCENE_START, SCENE_SPAN } from "./scenes";
 import type { SceneContext, SceneInstance, SceneFactory } from "../types";
 
@@ -174,7 +177,14 @@ function buildFramings(
   const from = offsetBy(distance);
   // Keep the phone climb intact; give wide screens the same above-cloud altitude.
   const mobileOpening = partnerArrival && distance === DISTANCE.xs;
+  const approach = offsetBy(partnerArrival ? Math.min(1.25, distance) : distance);
   const uplinkHeight = (height: number) => height * Math.max(1, 2.5 / distance);
+  const aerial = (at: number, x: number, y: number, z: number): Framing => ({
+    at: within(4, at),
+    offset: trailer.clone().add(new THREE.Vector3(x, y, z)),
+    lookOffset: trailer.clone(),
+    logarithmicZoom: true,
+  });
   const orbit = (anchor: THREE.Vector3, radius: number, height: number, degrees: number) => {
     const angle = THREE.MathUtils.degToRad(degrees);
     return from(anchor, radius * Math.cos(angle), height, radius * Math.sin(angle));
@@ -271,22 +281,20 @@ function buildFramings(
       lookOffset: trailer.clone(),
     },
 
-    /* ---- The bridge. Stand back; the span is the subject. ----
-     *
-     * The bearing barely moves, 22 to 18 degrees, and the radius opens out to
-     * 70m at the middle. Everything else in this world is framed on the
-     * vehicle, but a 124m truss only reads as a crossing if both banks are in
-     * shot — so here the truck is the small thing moving through the picture
-     * rather than the thing the picture is of. It climbs a little too, to see
-     * along the deck and put the water underneath. */
+    // Let the cab pass under the reader before rising over the lake.
     {
-      at: within(3, 0.18),
-      offset: from(trailer, 63.03, 24, 22.48), // 22.0 deg at 60m, the span comes up
-      lookOffset: from(trailer, 0, 1.5, 0),
+      at: within(3, partnerArrival ? 0.21 : 0.18),
+      offset: approach(trailer, 63.03, 24, 22.48),
+      lookOffset: partnerArrival ? trailer.clone().add(new THREE.Vector3(10, 1.5, -2.35)) : from(trailer, 0, 1.5, 0),
     },
+    ...(partnerArrival ? [{
+      at: within(3, 0.37),
+      offset: approach(trailer, 55, 19, 19.5),
+      lookOffset: from(trailer, 0, 1.5, 0),
+    }] : []),
     {
-      at: within(3, 0.45),
-      offset: from(trailer, 72.92, 33, 24.63), // 20.6 deg at 70m, out over the water
+      at: within(3, partnerArrival ? 0.565 : 0.45),
+      offset: partnerArrival ? approach(trailer, 78, 42, 26.4) : from(trailer, 72.92, 33, 24.63),
       lookOffset: from(trailer, 0, 1.5, 0),
     },
     {
@@ -300,51 +308,30 @@ function buildFramings(
       lookOffset: from(trailer, 0, 1.5, 0),
     },
 
-    /* Straight up. The camera stops going around the vehicle and starts going
-       over it, and the bearing is held the whole way — -11.31° at every rung,
-       because -9.8/49, -8/40 and -7.2/36 are all -11/55. The ascent is
-       therefore a pure vertical move: nothing swings, the truck only recedes.
-       That is what "zoom out upward" has to mean in a rig whose framings are
-       bearings around a subject.
-     *
-     * The look target stays on the trailer, so however high this gets, the
-     * camera is still pointed at the vehicle.
-     *
-     * The climb is deliberately quick — 0.18 to 0.26 for 310m — because the
-     * altitude is not the point. It is the fare, and the satellites are what it
-     * buys. Getting there slowly would spend the page on the journey.
-     *
-     * These heights are before the per-breakpoint DISTANCE multiplier, which
-     * scales all three components — so a phone climbs 2.5x higher on the same
-     * bearing. Nothing downstream reads a hardcoded altitude for that reason;
-     * the cloud fade and the fog both work off where the camera actually is. */
+    // First rise straight through the clouds. For the regional view also
+    // back away along the same bearing so the buildings show in profile.
     {
       at: within(4, 0.2),
       offset: from(trailer, 49.17, uplinkHeight(150), 13.82), // 18.3° absolute, into the deck
       lookOffset: trailer.clone(),
     },
 
-    /* On station, and held for a fifth of the page — the longest beat in the
-     * scene by some way, and the one everything else is arranged around.
-     *
-     * These two are the satellite window. The uplink reaches full strength at
-     * 240m and the camera is above 330m at both ends, so the pair is present
-     * and framed for the whole of 0.26–0.46 rather than passing through a
-     * single instant. Two framings for that, and not one, for the same reason
-     * the pause at +13° needed two: one keyframe is an instant, and a value is
-     * only held across an interval if both ends of it say so.
-     *
-     * Bearing is identical at both — -7.2/36 and -8/40 are both -0.2 — so the
-     * hold is exact. The camera still creeps up and in across it, because a
-     * frozen frame reads as a stalled render, and there is packet traffic
-     * running on the beams that wants watching. */
+    // Hold on the original truck and pair before revealing the other routes.
     {
-      at: within(4, 0.35),
+      at: within(4, partnerArrival ? 0.29 : 0.35),
       offset: from(trailer, 41.58, uplinkHeight(330), 11.3), // 18.3° absolute, on station
       lookOffset: trailer.clone(),
     },
+    ...(partnerArrival ? [
+      aerial(0.35, 41 * distance, 845, 11.1 * distance),
+      aerial(0.48, 1310, 3025, 352),
+      aerial(0.525, 1390, 3125, 373),
+      aerial(0.675, 1940, 10300, 520),
+      aerial(0.735, 1980, 10600, 530),
+      aerial(0.835, 1390, 3125, 373),
+    ] : []),
     {
-      at: within(4, 0.7),
+      at: within(4, partnerArrival ? 0.90 : 0.7),
       offset: from(trailer, 38.73, uplinkHeight(345), 10.36), // 18.3° absolute, held
       lookOffset: trailer.clone(),
     },
@@ -363,7 +350,7 @@ function buildFramings(
      * from the one it went up on is also what stops the descent looking like
      * the climb played backwards. */
     {
-      at: within(4, 0.88),
+      at: within(4, partnerArrival ? 0.95 : 0.88),
       offset: from(trailer, 44, 130, 9.35), // +12°, back down through the deck
       lookOffset: trailer.clone(),
     },
@@ -466,13 +453,8 @@ export const createSandboxScene = ({
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(palette.fog.getHex(), palette.fogDensity);
 
-  /* Far plane at 1500, not the 600 the other scenes use. This world has
-     terrain a kilometre long standing 470m out to each side, and from the apex
-     its far corners are 762m away — the old plane was simply deleting them, and
-     no amount of tuning the hills would have brought back geometry the frustum
-     had already thrown out. Near stays at 0.5 because the camera flies through
-     cloud sprites; 0.5/1500 is still comfortable for a 24-bit depth buffer. */
-  const camera = new THREE.PerspectiveCamera(28, aspect, 0.5, 1500);
+  // Include the distant ridges seen beyond the cities when the camera tilts.
+  const camera = new THREE.PerspectiveCamera(28, aspect, 0.5, options.marketplace ? 16500 : 1500);
 
   /* No shared buildGrid here: it is 460m across, and its edge is precisely the
      thing this scene must not show. `proceduralGround` is the same idea sized
@@ -487,7 +469,7 @@ export const createSandboxScene = ({
   const bridgeRoute = routeAt(within(BRIDGE_SCENE, 0.5));
   const riverPosition = ROUTE.getPointAt(bridgeRoute);
   const riverHeading = headingAt(bridgeRoute);
-  const ground = proceduralGround(palette, { position: riverPosition, heading: riverHeading });
+  const ground = proceduralGround(palette, { position: riverPosition, heading: riverHeading }, options.marketplace);
   scene.add(ground.object3D);
 
   const truck = proceduralTruck(palette);
@@ -512,7 +494,7 @@ export const createSandboxScene = ({
       ...treePlacements({ from: 0.035, to: 0.94, verge: 36, spread: 10, seed: 0x71ee, clearings: [[WAREHOUSE_AT, 0.03], [STATION_AT, 0.028]] }),
     ].filter(({ position }) =>
       !(position.x < ROUTE.getPointAt(TRUCK_FROM).x - 18 && position.x > ROUTE.getPointAt(TRUCK_FROM).x - 70 && position.z < 2 && position.z > -30) &&
-      Math.abs(Math.cos(riverHeading) * (position.x - riverPosition.x) - Math.sin(riverHeading) * (position.z - riverPosition.z)) > 25,
+      Math.abs(position.x - riverPosition.x - riverBend(position.z)) > riverWidth(position.z) + 5,
     );
   const trees = proceduralTrees(palette, treeLocations);
   scene.add(trees.object3D);
@@ -558,7 +540,8 @@ export const createSandboxScene = ({
   }
   scene.add(forklift.object3D);
 
-  const bridge = proceduralBridge(palette);
+  const tollX = ROUTE.getPointAt(routeAt(TOLL_AT)).x - riverPosition.x;
+  const bridge = proceduralBridge(palette, tollX);
   placeOnRoute(bridge.object3D, routeAt(within(BRIDGE_SCENE, 0.5)), 0);
   scene.add(bridge.object3D);
   const bridgeAt = bridge.object3D.position.clone();
@@ -580,6 +563,17 @@ export const createSandboxScene = ({
 
   const uplink = proceduralUplink(palette);
   scene.add(uplink.object3D);
+  const fleet = options.marketplace ? createFleetUplinks(palette, ground.height) : null;
+  if (fleet) scene.add(fleet.group);
+  const europe = fleet ? createEurope(palette, fleet.satellites) : null;
+  const local = new THREE.Group();
+  if (europe && fleet) {
+    local.add(...scene.children);
+    scene.add(local, europe.group, fleet.receivers);
+  }
+  let railWidth = 0;
+  let canvasHeight = 1;
+  let fleetZoom = 1;
 
   let baseFogDensity = palette.fogDensity;
 
@@ -689,6 +683,7 @@ export const createSandboxScene = ({
 
       // The bridge, on approach and departure rather than on scroll.
       bridge.setStrength(1 - ramp(follow.position.distanceTo(bridgeAt), BRIDGE_FADE));
+      bridge.update(progress >= TOLL_AT, reduced ? 0 : elapsed, document.documentElement.lang);
 
 
       /* Ride the uplink on the vehicle. Position and heading only — no roll or
@@ -701,6 +696,27 @@ export const createSandboxScene = ({
          desktop, and are not on a phone, where the per-breakpoint multiplier
          puts the camera two and a half times higher for the same scroll. */
       const altitude = camera.position.y;
+      if (fleet && europe) {
+        const reveal = smoothstep(ramp(altitude, [900, 1640]));
+        const regional = smoothstep(ramp(altitude, [1490, 2910]));
+        const abroad = europe.ready ? smoothstep(ramp(altitude, [3220, 8050])) : 0;
+        local.visible = abroad < 1;
+        ground.setAltitude(reveal);
+        // Fit all four cities in the space beside the tracking card, even
+        // when a portrait tablet leaves a tall, narrow strip for the scene.
+        const zoom = THREE.MathUtils.lerp(1, THREE.MathUtils.lerp(fleetZoom, Math.max(0.7, fleetZoom), abroad), regional);
+        const crossing = smoothstep(ramp(progress, [within(3, 0.08), within(3, 0.375)]))
+          * (1 - smoothstep(ramp(progress, [within(3, 0.69), within(3, 1)])));
+        const offset = -railWidth * (reveal + crossing * 0.8) / 2;
+        if (camera.zoom !== zoom || (camera.view?.offsetX ?? 0) !== offset) {
+          camera.zoom = zoom;
+          camera.setViewOffset(camera.aspect, 1, offset, 0, camera.aspect, 1);
+        }
+        const pixel = (altitude - mapOrigin.y) * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / (canvasHeight * zoom);
+        const compact = canvasHeight < 540 || (camera.aspect - railWidth) * canvasHeight < 590;
+        fleet.update(reduced ? 0 : elapsed, reveal, regional, abroad, pixel * (compact ? 0.8 : 1.28));
+        europe.update(reduced ? 0 : elapsed, abroad, pixel, compact);
+      }
       clouds.setStrength(ramp(altitude, CLOUD_FADE));
       uplink.setStrength(ramp(altitude, UPLINK_FADE));
       clouds.update(reduced ? 0 : elapsed);
@@ -712,6 +728,13 @@ export const createSandboxScene = ({
     },
     resize(width, height) {
       camera.aspect = width / height;
+      canvasHeight = height;
+      railWidth = width <= 700 ? 0 : (Math.min(410, width * 0.34) + width * 0.03) / height;
+      fleetZoom = THREE.MathUtils.clamp((camera.aspect - railWidth) / 0.96, 0.48, 1);
+      if (camera.view) {
+        camera.view.offsetX = 0;
+        camera.clearViewOffset();
+      }
       camera.updateProjectionMatrix();
 
       /* Re-frame only when the window crosses a breakpoint, never on the
@@ -730,6 +753,8 @@ export const createSandboxScene = ({
       }
     },
     setPalette(next) {
+      europe?.setPalette(next);
+      fleet?.setPalette(next);
       orderPosts?.setPalette(next);
       partnerSign?.setPalette(next);
       for (const asset of assets) asset.setPalette(next);
@@ -749,6 +774,7 @@ export const createSandboxScene = ({
       baseFogDensity = next.fogDensity;
     },
     dispose() {
+      europe?.dispose();
       orderPosts?.dispose();
       partnerSign?.dispose();
       driver.dispose();

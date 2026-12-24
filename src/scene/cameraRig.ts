@@ -15,6 +15,8 @@ export type Framing = {
   at: number;
   offset: THREE.Vector3;
   lookOffset: THREE.Vector3;
+  /** Interpolate the next large change in scale at a steady apparent speed. */
+  logarithmicZoom?: boolean;
 };
 
 function smoothstep(t: number) {
@@ -115,7 +117,12 @@ export function createCameraRig(
         if (p >= a.at && p <= b.at) {
           const span = b.at - a.at;
           const t = smoothstep(span === 0 ? 0 : (p - a.at) / span);
-          localOffset.lerpVectors(a.offset, b.offset, t);
+          let zoom = t;
+          if (a.logarithmicZoom && a.offset.y > 0 && b.offset.y > 0 && a.offset.y !== b.offset.y) {
+            const ratio = b.offset.y / a.offset.y;
+            zoom = (Math.pow(ratio, t) - 1) / (ratio - 1);
+          }
+          localOffset.lerpVectors(a.offset, b.offset, zoom);
           localLook.lerpVectors(a.lookOffset, b.lookOffset, t);
           break;
         }

@@ -2,10 +2,11 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   panelFill,
-  glassFill,
   edgeMaterial,
   lineSegments,
 } from "../../materials";
+import { createTollGate } from "./tollGate";
+import { createWaterway } from "./waterway";
 import type { ScenePalette } from "../../palette";
 
 /* A compact through-truss crossing. The carriageway runs along local +x;
@@ -24,30 +25,29 @@ const CHORD_Y = 0.85;
 /** Panels per side. */
 const PANELS = 5;
 
-/** The river: narrow across the road, long along its own course. */
-const WATER_Y = -2.4;
-const RIVER = { halfWidth: 12.5, length: 720 } as const;
-
 export type Bridge = {
   object3D: THREE.Object3D;
   /** 0 hides it, 1 is fully present. Driven by the vehicle's distance to it. */
   setStrength(value: number): void;
+  update(paid: boolean, time: number, language: string): void;
   setPalette(palette: ScenePalette): void;
   dispose(): void;
 };
 
-export function proceduralBridge(palette: ScenePalette): Bridge {
+export function proceduralBridge(palette: ScenePalette, tollX: number): Bridge {
   const group = new THREE.Group();
 
   const fill = panelFill(palette);
-  const water = glassFill(palette);
+  const water = createWaterway(palette);
+  const gate = createTollGate(tollX, palette);
+  group.add(water.group, gate.group);
   const edge = edgeMaterial(palette);
   const edgeDim = edgeMaterial(palette, true);
   const steel = new THREE.MeshBasicMaterial({
     color: palette.lineDim,
     transparent: true,
   });
-  const materials: THREE.Material[] = [fill, water, edge, edgeDim, steel];
+  const materials: THREE.Material[] = [fill, edge, edgeDim, steel];
   // Batch structural surfaces and outlines so extra detail adds geometry,
   // rather than a draw call for every rail, plate and beam.
   const solids: THREE.BufferGeometry[] = [];
@@ -69,30 +69,6 @@ export function proceduralBridge(palette: ScenePalette): Bridge {
     geometry.translate(...at);
     addSolid(geometry, outline);
   };
-
-  // --- The river, running across the road ---------------------------------
-  const surface = new THREE.PlaneGeometry(RIVER.halfWidth * 2, RIVER.length);
-  surface.rotateX(-Math.PI / 2);
-  surface.translate(0, WATER_Y, 0);
-  group.add(new THREE.Mesh(surface, water));
-
-  /* Banks: a lip either side at ground level, so the water reads as a channel
-     cut into the ground rather than a grey rectangle lying on it. */
-  for (const x of [-RIVER.halfWidth, RIVER.halfWidth]) {
-    box([0.5, 0.35, RIVER.length], [x, -0.17, 0], edgeDim);
-  }
-
-  /* Ripples run with the current, along z, at irregular lengths — regular ones
-     read as a grid, which is the one thing water is not. */
-  const ripples: number[] = [];
-  for (let x = -RIVER.halfWidth + 2; x < RIVER.halfWidth; x += 2.6) {
-    for (let z = -RIVER.length / 2; z < RIVER.length / 2; z += 26) {
-      const drift = Math.sin(z * 0.03 + x) * 0.8;
-      const run = 9 + Math.abs(Math.sin(z * 0.041 + x)) * 11;
-      ripples.push(x + drift, WATER_Y + 0.05, z, x + drift, WATER_Y + 0.05, z + run);
-    }
-  }
-  group.add(lineSegments(ripples, edgeDim));
 
   // --- Deck ---------------------------------------------------------------
   // The running surface is the carriageway, which already crosses here. This is
@@ -193,51 +169,35 @@ export function proceduralBridge(palette: ScenePalette): Bridge {
   group.add(lineSegments(deckDetail, edgeDim));
 
   // Free-flow electronic toll: all hardware clears the moving truck.
-  const tollX = -SPAN - 9;
   for (const side of [-1, 1]) {
-    box([0.45, 7.4, 0.45], [tollX, 3.7, side * 5.7]);
-    box([1.15, 0.35, 1.15], [tollX, 0.18, side * 5.7]);
-  }
-  box([0.6, 0.5, 12], [tollX, 7.25, 0]);
-  box([0.22, 1.25, 5.4], [tollX - 0.1, 7.9, 0]);
-  for (const z of [-2.2, 2.2]) {
-    box([0.8, 0.35, 0.55], [tollX - 0.3, 6.7, z]);
-    box([0.12, 0.2, 0.28], [tollX - 0.76, 6.7, z]);
-    box([0.7, 0.12, 0.9], [tollX + 0.35, 6.85, z]);
-  }
-  // Roadside advance sign and lane guide marks before the reader.
-  box([0.16, 3.2, 0.16], [tollX - 8, 1.6, 6.8]);
-  box([0.2, 1, 3], [tollX - 8, 3.2, 6.8]);
-  const tollMarks: number[] = [];
-  const glyphs: Record<string, number[][]> = {
-    E: [[1,1,0,1,0,0,1,0], [0,.5,.8,.5]],
-    T: [[0,1,1,1],[.5,1,.5,0]],
-    O: [[0,0,0,1,1,1,1,0,0,0]],
-    L: [[0,1,0,0,1,0]],
-    '-': [[0,.5,1,.5]],
-  };
-  const lettering = (word: string, x: number, y: number, z: number, size: number, facing = 1) => {
-    const width = (word.length * 1.4 - .4) * size;
-    for (let i = 0; i < word.length; i++) {
-      for (const stroke of glyphs[word[i]]) {
-        for (let j = 2; j < stroke.length; j += 2) {
-          for (const k of [j - 2, j]) {
-            tollMarks.push(x, y + stroke[k + 1] * size, z + facing * (-width / 2 + (i * 1.4 + stroke[k]) * size));
-          }
-        }
-      }
+    const z = side * 5.85;
+    box([1.7, 0.48, 1.2], [tollX, 0.24, z]);
+    for (const post of [-.54,.54]) {
+      box([0.24, 8.15, 0.3], [tollX + post, 4.12, z]);
+      box([0.38, 0.8, 0.46], [tollX + post, .85, z]);
     }
-  };
-  lettering('E-TOLL', tollX - .23, 7.56, 0, .56);
-  lettering('E-TOLL', tollX + .03, 7.56, 0, .56, -1);
-  lettering('TOLL', tollX - 8.11, 2.95, 6.8, .48);
-  lettering('TOLL', tollX - 7.89, 2.95, 6.8, .48, -1);
-  for (const side of [-1, 1]) {
-    tollMarks.push(tollX - 10, .09, side * 3.8, tollX + 5, .09, side * 3.8);
+    for (let i=0;i<6;i++) {
+      const dx = i % 2 ? .54 : -.54;
+      beam(new THREE.Vector3(tollX+dx, .5+i*1.14, z), new THREE.Vector3(tollX-dx, 1.64+i*1.14, z), .09,.09);
+    }
+    // Approach guardrails and four reflective bollards.
+    box([10, .3,.13],[tollX-6,.77,side*5.25],edgeDim);
+    for(let i=0;i<4;i++){
+      const x = tollX-1.6-i*3;
+      box([.16,1.08,.16],[x,.54,side*5.26],edgeDim);
+      box([.19,.18,.2],[x,1.01,side*5.26]);
+    }
   }
-  const tollLines = lineSegments(tollMarks, edge);
-  tollLines.name = 'electronic-toll-signs-and-lane-guides';
-  group.add(tollLines);
+  for (const y of [6.9, 7.3, 9.65]) {
+    box([1.34, .14, 12.25], [tollX, y, 0], edgeDim);
+  }
+  box([.94,2.31,11.06],[tollX,8.48,0]);
+  for(const z of [-3.6,0,3.6]){
+    box([.83,.56,.64],[tollX+.5,6.42,z]);
+    box([.11,.26,.26],[tollX+.37,6.8,z]);
+    box([1.12,.08,.82],[tollX+.53,6.7,z],edgeDim);
+    box([1.18,.1,1.08],[tollX,9.78,z],edgeDim);
+  }
 
   const merged = mergeGeometries(solids)!;
   group.add(new THREE.Mesh(merged, fill));
@@ -267,7 +227,8 @@ export function proceduralBridge(palette: ScenePalette): Bridge {
     strength = Math.min(1, Math.max(0, value));
     group.visible = strength > 0.001;
     fill.opacity = palette.fillOpacity * strength;
-    water.opacity = palette.glassOpacity * 0.8 * strength;
+    water.setStrength(strength);
+    gate.setStrength(strength);
     edge.opacity = palette.lineOpacity * strength;
     edgeDim.opacity = palette.lineOpacity * 0.65 * strength;
     steel.opacity = palette.lineOpacity * strength;
@@ -278,11 +239,17 @@ export function proceduralBridge(palette: ScenePalette): Bridge {
     object3D: group,
 
     setStrength: applyStrength,
+    update(paid, time, language) {
+      if (!group.visible) return;
+      gate.update(paid, language);
+      water.update(time);
+    },
 
     setPalette(next) {
       palette = next;
       fill.color.copy(next.fill);
-      water.color.copy(next.glass);
+      water.setPalette(next);
+      gate.setPalette(next);
       edge.color.copy(next.line);
       edgeDim.color.copy(next.lineDim);
       steel.color.copy(next.lineDim);
@@ -294,6 +261,8 @@ export function proceduralBridge(palette: ScenePalette): Bridge {
         (child as Partial<THREE.Mesh>).geometry?.dispose();
       });
       boltHeads.dispose();
+      water.dispose();
+      gate.dispose();
       for (const material of materials) material.dispose();
       group.clear();
     },

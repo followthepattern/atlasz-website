@@ -152,6 +152,9 @@ export function LandingPage() {
               <div key={title}><h3>{title}</h3><p>{description}</p></div>
             ))}
             <div className="telemetry-planned"><h3>{c.devices[0]}</h3><p>{c.devices[1]}</p></div>
+            <a className="map-credits" href="/terrain-credits.txt" target="_blank" rel="noopener noreferrer">
+              {c.mapCredits} <span aria-hidden="true">↗</span>
+            </a>
           </div>
         </Stage>
         <Stage

@@ -1,0 +1,14 @@
+Central Europe terrain and routes
+
+Terrain Tiles from Mapzen
+https://registry.opendata.aws/terrain-tiles/
+
+SRTM and GMTED2010 terrain data courtesy of the U.S. Geological Survey.
+Global ETOPO1 terrain data courtesy of NOAA.
+Elevations were resampled, vertically exaggerated and shaded for this illustration.
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+Borders, roads, cities, rivers and lakes made with Natural Earth.
+https://www.naturalearthdata.com/
+
+The routes and moving vehicles illustrate fleet tracking with simulated data.

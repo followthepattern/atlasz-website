@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useScrollStore } from "@/motion/ScrollProvider";
+import { BRIDGE_TOLL, TOLL_AT } from "@/scene/sandbox/journey";
+import { pageToScene } from "@/scene/sandbox/pageProgress";
 import type { LandingCopy } from "./content";
 
 export function Assignment({ c }: { c: LandingCopy }) {
@@ -34,26 +37,34 @@ export function Assignment({ c }: { c: LandingCopy }) {
 }
 
 export function Pricing({ c }: { c: LandingCopy }) {
+  const scroll = useScrollStore();
+  const [crossed, setCrossed] = useState(false);
+  useEffect(() => scroll.subscribe(progress => {
+    setCrossed(pageToScene(progress) >= TOLL_AT);
+  }), [scroll]);
   const [margin, setMargin] = useState(25);
-  const cost = 1170;
+  const costs = [
+    [c.fuel, 520],
+    [c.tolls, 156 + (crossed ? BRIDGE_TOLL : 0)],
+    [c.driverCost, 360],
+    [c.other, 110],
+  ] as const;
+  const cost = costs.reduce((total, [, value]) => total + value, 0);
   const quote = Math.round(cost / (1 - margin / 100));
   return (
-    <div className="journey-demo">
+    <div className="journey-demo" data-bridge-paid={crossed}>
       <div className="demo-top">
-        <span>Budapest → Vienna</span>
-        <span>EUR</span>
+        <span>Budapest → {c.vienna}</span>
+        <span className="bridge-fee">
+          {crossed ? `✓ €${BRIDGE_TOLL} ${c.tollAdded}` : `${c.bridgeToll} · €${BRIDGE_TOLL}`}
+        </span>
       </div>
       <div className="cost-bars">
-        {[
-          [c.fuel, 520],
-          [c.tolls, 180],
-          [c.driverCost, 360],
-          [c.other, 110],
-        ].map(([name, value]) => (
-          <div key={name}>
+        {costs.map(([name, value]) => (
+          <div key={name} className={name === c.tolls ? "toll-cost" : undefined}>
             <span>{name}</span>
             <div>
-              <i style={{ width: `${Number(value) / 6}%` }} />
+              <i style={{ width: `${value / 6}%` }} />
             </div>
             <b>€{value}</b>
           </div>
@@ -61,7 +72,7 @@ export function Pricing({ c }: { c: LandingCopy }) {
       </div>
       <div className="demo-total">
         <span>{c.total}</span>
-        <strong>€1,170</strong>
+        <strong>€{cost.toLocaleString("en-US")}</strong>
       </div>
       <label className="margin-label" htmlFor="spot-margin">
         {c.margin}

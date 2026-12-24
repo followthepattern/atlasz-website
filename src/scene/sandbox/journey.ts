@@ -27,6 +27,9 @@ const ROAD_SCENE = 2;
    station, so retiming the page moves the river with the truck
    rather than stranding a span in a field. */
 export const BRIDGE_SCENE = 3;
+// The electronic reader and the cost preview use the same point on the drive.
+export const TOLL_AT = within(BRIDGE_SCENE, 0.325);
+export const BRIDGE_TOLL = 24;
 
 /* How far off the bridge has to be before it is gone, measured from the
    vehicle. The scene is only about 35m of travel, so without this a landmark

@@ -45,7 +45,7 @@ export type Uplink = {
  * not, and a satellite arriving in a different visual language would confound
  * the two.
  */
-function satellite(
+export function satellite(
   fill: THREE.Material,
   accent: THREE.Material,
   edge: THREE.LineBasicMaterial,
